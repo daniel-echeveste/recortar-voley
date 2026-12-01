@@ -1,0 +1,22 @@
+# Entorno de Python
+.venv/
+__pycache__/
+*.pyc
+
+# Cachés de trabajo (audio, fotogramas reducidos, señales): varios GB
+trabajo/
+
+# Resultados de pruebas
+salidas/
+salidas_*.json
+
+# Ejecutable y ZIP (se publican en GitHub Releases, no en el repositorio)
+build_exe/dist/
+build_exe/work/
+build_exe/*.zip
+
+# Vídeos de entrenamiento
+videos/
+*.mp4
+*.mov
+*.mkv

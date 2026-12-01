@@ -1,0 +1,94 @@
+# =============================================================================
+#  Configuración de recortar.py
+#  Cambia aquí los valores; no hace falta tocar el código.
+#  Todos los tiempos están en segundos.
+# =============================================================================
+
+[deteccion]
+# Modo por defecto: "auto", "solo-movimiento" o "con-silbato".
+# (Se puede forzar desde la línea de comandos con --modo)
+modo = "auto"
+
+# Ignorar todo lo anterior a este instante (p. ej. el calentamiento).
+# Acepta segundos (450) o texto "mm:ss" / "hh:mm:ss" ("7:30"). 0 = desde el principio.
+# También se puede indicar en la línea de comandos con --empieza-en 7:30
+empieza_en = 0
+
+# Adaptación a cada vídeo: "auto-entrenamiento" (recomendado), "reescalar" o "ninguno".
+adaptacion = "auto-entrenamiento"
+
+# Probabilidad (0-1) a partir de la cual un instante se considera "rally".
+# Más alto = menos falsos positivos pero más rallies perdidos.
+umbral = 0.6
+
+# Histéresis: un rally ya empezado continúa mientras la probabilidad
+# siga por encima de este valor (evita que se corte por un bajón puntual).
+umbral_continuar = 0.25
+
+# Suavizado de la probabilidad (ventana en segundos).
+suavizado = 1.0
+
+# Si entre dos rallies detectados hay menos de esto, se unen en uno.
+unir_huecos = 3.0
+
+# Se descartan los tramos más cortos que esto.
+duracion_minima = 2.0
+
+# Se descartan los tramos más largos que esto (seguramente calentamiento).
+duracion_maxima = 60.0
+
+[margenes]
+# Margen extra que se añade ANTES del inicio y DESPUÉS del fin detectados.
+# El modelo ya aprende tus cortes (que empiezan casi en el saque y acaban
+# ~0.5-1 s tras el punto); estos márgenes son un ajuste fino adicional.
+antes = 0.0
+despues = 0.0
+
+[silbato]
+# Tonalidad mínima (0-1) para considerar que suena un silbato.
+tonalidad = 0.35
+# Duración mínima de un pitido.
+duracion_minima = 0.2
+# Modo auto: se considera que el vídeo "tiene árbitro" si hay al menos
+# esta cantidad de pitidos por minuto.
+pitidos_por_minuto = 4.0
+# Afinado del final: si hay un pitido entre (fin - antes) y (fin + despues),
+# el fin se recoloca en  pitido + desfase_fin.
+buscar_fin_antes = 1.5
+buscar_fin_despues = 2.5
+desfase_fin = 0.0
+# Afinado del inicio con el pitido que autoriza el saque:
+# inicio = pitido + desfase_inicio   (si el pitido está cerca del inicio)
+buscar_inicio_antes = 5.0
+buscar_inicio_despues = 0.5
+desfase_inicio = 1.5
+# Activar o desactivar cada afinado
+afinar_inicio = false
+afinar_fin = false
+
+[salida]
+# Codificador de vídeo: "auto" (NVENC si hay GPU NVIDIA, si no x264),
+# "nvenc" o "x264".
+codificador = "auto"
+# Calidad: CRF para x264 / CQ para NVENC (menor = mejor calidad, más peso).
+calidad = 20
+# Preset de velocidad (x264: veryfast..slow, NVENC: p1..p7).
+preset_x264 = "medium"
+preset_nvenc = "p5"
+# Bitrate de audio
+audio_kbps = 192
+# Generar también un clip suelto por rally (útil para CapCut).
+clips_por_rally = true
+# Generar EDL (CMX3600) para editores que lo admitan (Premiere, DaVinci...).
+edl = true
+# Decodificar con la GPU cuando sea posible.
+usar_gpu = true
+
+[agente]
+# Webs adicionales que pueden usar el agente local (además de
+# lascanterasbeachvolley.com y localhost:8000). Ejemplo:
+# origenes_extra = ["http://las-canteras.test"]
+origenes_extra = [
+    "http://las_canteras_beach_volley_wp.test",
+    "https://las_canteras_beach_volley_wp.test",
+]
