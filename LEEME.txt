@@ -1,46 +1,48 @@
-RECORTAR VOLEY - agente local
-=============================
+LCBV-HERRAMIENTA DE RECORTE
+===========================
 
 Recorta automáticamente los vídeos de voley playa dejando solo los rallies.
 Se usa desde la web: lascanterasbeachvolley.com -> Mi cuenta -> Recortar vídeos
 (necesitas una cuenta de club o jugador con el correo confirmado).
 
-INSTALACIÓN
-  1. Descomprime este ZIP en una carpeta fija, por ejemplo:
-       C:\RecortarVoley
-     (no lo ejecutes desde dentro del ZIP).
-  2. Haz doble clic en RecortarVoley.exe.
-     - Si Windows muestra "Windows protegió su PC", pulsa
-       "Más información" -> "Ejecutar de todas formas".
-  3. Se abre una ventana negra con un CÓDIGO DE EMPAREJAMIENTO.
-     Déjala abierta mientras uses la herramienta (ciérrala para pararla).
-  4. En la web, entra en Mi cuenta -> Recortar vídeos, escribe el código
-     la primera vez y pulsa "Conectar".
-     - Si el navegador pregunta si la web puede acceder a dispositivos
-       de tu red local, pulsa "Permitir".
+CÓMO SE USA
+  1. Abre "LCBV-Herramienta de Recorte" (menú Inicio o escritorio).
+  2. Pulsa "Abrir «Recortar vídeos» en la web". La página se conecta sola
+     con este ordenador.
+     - Si el navegador pregunta si la web puede acceder a dispositivos de
+       tu red local, pulsa "Permitir".
+  3. En la web, elige el vídeo, la carpeta de destino y, si hay
+     calentamiento, el minuto en que empieza el partido. Pulsa "Recortar".
 
-USO
-  Elige el vídeo, la carpeta de destino y, si hay calentamiento, el minuto
-  en que empieza el partido. Pulsa "Recortar". Todo el trabajo lo hace este
-  ordenador: el vídeo NO se sube a internet.
+  Todo el trabajo lo hace este ordenador: el vídeo NO se sube a internet.
+  Al cerrar la ventana, la herramienta sigue junto al reloj y te avisa cuando
+  termina. Para cerrarla del todo: clic derecho en su icono -> Salir.
 
-  Resultado (en la carpeta de destino):
-    <nombre>_rallies.mp4   vídeo con todos los rallies
-    clips\rally_XX.mp4     un clip por rally (para CapCut)
-    <nombre>_rallies.csv   tiempos de cada rally (la columna "confianza"
-                           indica los dudosos)
-    <nombre>_rallies.edl   lista de cortes para Premiere/DaVinci
+RESULTADO (en la carpeta de destino)
+  <nombre>_rallies.mp4   vídeo con todos los rallies
+  clips\rally_XX.mp4     un clip por rally (para CapCut)
+  <nombre>_rallies.csv   tiempos de cada rally ("confianza" indica los dudosos)
+  <nombre>_rallies.edl   lista de cortes para Premiere/DaVinci
 
 REQUISITOS
   Windows 10/11 de 64 bits. Con tarjeta NVIDIA es mucho más rápido;
   sin ella funciona igual, pero tarda más.
+
+SI WINDOWS MUESTRA "Windows protegió su PC"
+  Pulsa "Más información" -> "Ejecutar de todas formas". Aparece porque el
+  programa todavía no está firmado digitalmente.
 
 AJUSTES
   config.toml (se abre con el Bloc de notas) contiene los umbrales y
   márgenes, cada uno con su explicación.
 
 LÍNEA DE COMANDOS (opcional, p. ej. para automatizar)
-  RecortarVoley.exe recortar "video.mp4" --empieza-en 7:30 --salida "D:\Salida"
+  LCBV-Recorte-CLI.exe "video.mp4" --empieza-en 7:30 --salida "D:\Salida"
+
+DESINSTALAR
+  Configuración de Windows -> Aplicaciones -> LCBV-Herramienta de Recorte
+  -> Desinstalar.
 
 Incluye FFmpeg (https://ffmpeg.org), distribuido bajo licencia GPL;
 ver FFMPEG_LICENSE.txt. Código fuente de FFmpeg: https://ffmpeg.org/download.html
+Código fuente: https://github.com/daniel-echeveste/recortar-voley

@@ -85,6 +85,8 @@ edl = true
 usar_gpu = true
 
 [agente]
+# Web que abre el botón «Abrir Recortar vídeos en la web» de la ventana.
+# web_url = "https://lascanterasbeachvolley.com"
 # Webs adicionales que pueden usar el agente local (además de
 # lascanterasbeachvolley.com y localhost:8000). Ejemplo:
 # origenes_extra = ["http://las-canteras.test"]

@@ -1,4 +1,4 @@
-# Recortar Voley
+# LCBV-Herramienta de Recorte
 
 Recorta automáticamente vídeos de vóley playa grabados con cámara fija, dejando
 solo los rallies (desde el saque hasta el final del punto). Genera el vídeo
@@ -10,9 +10,11 @@ se hace en el ordenador del usuario: el vídeo no se sube a internet.
 
 ## Descarga (usuarios)
 
-Descarga `RecortarVoley.zip` de la [última versión](../../releases/latest),
-descomprímelo, abre `RecortarVoley.exe` y sigue las instrucciones de `LEEME.txt`.
-Windows 10/11 de 64 bits; con tarjeta NVIDIA es mucho más rápido.
+Descarga `LCBV-Recorte-Instalador.exe` de la [última versión](../../releases/latest)
+y ábrelo (no necesita permisos de administrador). Después abre
+**LCBV-Herramienta de Recorte** desde el menú Inicio y pulsa «Abrir Recortar vídeos
+en la web». Windows 10/11 de 64 bits; con tarjeta NVIDIA es mucho más rápido.
+También hay una versión portátil sin instalar (`LCBV-Recorte.zip`).
 
 ## Cómo funciona
 
@@ -43,18 +45,20 @@ Requisitos: Python 3.12 y FFmpeg (`winget install Gyan.FFmpeg`).
 
 ```
 python -m venv .venv
-.venv\Scripts\python -m pip install numpy scipy opencv-python pandas scikit-learn joblib pyinstaller
+.venv\Scripts\python -m pip install numpy scipy opencv-python pandas scikit-learn joblib pyinstaller pillow pystray
 ```
 
 | Archivo | Para qué |
 |---|---|
 | `recortar.py` | Script principal |
 | `agente.py` | Agente local que usa la web (127.0.0.1:8765) |
+| `agente_gui.py` | Ventana del agente, icono junto al reloj y notificaciones |
+| `instalador.iss` | Instalador (Inno Setup) |
 | `config.toml` | Umbrales, márgenes, codificación, orígenes permitidos |
 | `alinear.py` | Obtiene la "verdad" alineando un vídeo editado a mano con su original |
 | `entrenar.py` | Entrena los modelos (`modelos/`) con los pares disponibles |
 | `experimentos.py` | Validación cruzada dejando un vídeo fuera |
-| `construir_exe.ps1` | Genera `build_exe/RecortarVoley.zip` |
+| `construir_exe.ps1` | Genera el instalador y el ZIP en `build_exe/` |
 
 ### Añadir un partido para mejorar el detector
 
@@ -69,10 +73,14 @@ powershell -ExecutionPolicy Bypass -File construir_exe.ps1
 
 ### Publicar una versión nueva
 
-Sube `build_exe/RecortarVoley.zip` como recurso de una nueva Release de GitHub.
-La web descarga siempre la última:
-`https://github.com/daniel-echeveste/recortar-voley/releases/latest/download/RecortarVoley.zip`
+Sube `VERSION` en `agente.py`, ejecuta `construir_exe.ps1` y publica una Release nueva
+con `build_exe/LCBV-Recorte-Instalador.exe` y `build_exe/LCBV-Recorte.zip` (mismos nombres).
+La web descarga siempre el último instalador:
+`https://github.com/daniel-echeveste/recortar-voley/releases/latest/download/LCBV-Recorte-Instalador.exe`
+
+Requisitos para construir: Inno Setup 6 (`winget install JRSoftware.InnoSetup`) y
+`pip install pillow pystray` además de las dependencias de arriba.
 
 ## Licencia de terceros
 
-El ZIP incluye [FFmpeg](https://ffmpeg.org) (GPL); ver `FFMPEG_LICENSE.txt` dentro del ZIP.
+El instalador incluye [FFmpeg](https://ffmpeg.org) (GPL); ver `FFMPEG_LICENSE.txt` en la carpeta de instalación.

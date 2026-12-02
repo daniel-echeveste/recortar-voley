@@ -1,27 +1,33 @@
 # -*- coding: utf-8 -*-
 """
-Punto de entrada del ejecutable RecortarVoley.exe.
+Punto de entrada de los ejecutables.
 
-  RecortarVoley.exe                  → arranca el agente local (para la web)
-  RecortarVoley.exe recortar <args>  → igual que "python recortar.py <args>"
-                                       (lo usa el agente internamente y también
-                                       sirve para n8n o la línea de comandos)
+  LCBV-Recorte.exe                        → programa con ventana (agente para la web)
+  LCBV-Recorte.exe --minimizado           → igual, empezando junto al reloj
+  LCBV-Recorte-CLI.exe video.mp4 [...]    → recorte por línea de comandos
+                                            (igual que "python recortar.py ...")
 """
 import multiprocessing
 import sys
+from pathlib import Path
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
-    # La consola de Windows puede usar una codificación antigua (cp1252/cp850):
-    # se fuerza UTF-8 y, si algún carácter no se puede mostrar, se sustituye
-    # en vez de provocar un error.
+    # En el ejecutable con ventana no hay consola (sys.stdout es None). En la de
+    # consola, Windows puede usar una codificación antigua: se fuerza UTF-8.
     for flujo in (sys.stdout, sys.stderr):
         try:
             flujo.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
-    if len(sys.argv) > 1 and sys.argv[1] == "recortar":
+
+    args = sys.argv[1:]
+    es_cli = Path(sys.executable).stem.lower().endswith("cli")
+    if es_cli or (args and args[0] == "recortar"):
+        if args and args[0] == "recortar":
+            args = args[1:]
         import recortar
-        sys.exit(recortar.main(sys.argv[2:]))
+        sys.exit(recortar.main(args))
+
     import agente
-    sys.exit(agente.main())
+    sys.exit(agente.main(args))
