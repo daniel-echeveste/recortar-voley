@@ -170,6 +170,11 @@ def etiquetas(n, rallies):
 # ----------------------------------------------------------------------------
 def postprocesar(prob, cfg_det, cfg_marg, duracion_total):
     """De probabilidad por décima de segundo a lista de (inicio, fin)."""
+    return aplicar_margenes(tramos_candidatos(prob, cfg_det), cfg_marg, duracion_total)
+
+
+def tramos_candidatos(prob, cfg_det):
+    """Suavizado, histéresis, unión de huecos y filtro de duración (sin márgenes)."""
     k = max(1, int(round(cfg_det["suavizado"] * FPS)))
     p = uniform_filter1d(prob, k, mode="nearest")
     alto, bajo = cfg_det["umbral"], cfg_det["umbral_continuar"]
@@ -191,8 +196,13 @@ def postprocesar(prob, cfg_det, cfg_marg, duracion_total):
             unidos.append(t)
     # Filtrar por duración
     res = [t for t in unidos if cfg_det["duracion_minima"] <= t[1] - t[0] <= cfg_det["duracion_maxima"]]
-    # Márgenes (sin salirse del vídeo ni solaparse)
-    res = [[max(0.0, a - cfg_marg["antes"]), min(duracion_total, b + cfg_marg["despues"])] for a, b in res]
+    return [tuple(t) for t in res]
+
+
+def aplicar_margenes(tramos, cfg_marg, duracion_total):
+    """Añade los márgenes sin salirse del vídeo; une los tramos que se solapen."""
+    res = [[max(0.0, a - cfg_marg["antes"]), min(duracion_total, b + cfg_marg["despues"])]
+           for a, b in tramos]
     final = []
     for t in res:
         if final and t[0] <= final[-1][1]:
@@ -228,3 +238,51 @@ def afinar_con_silbato(rallies, pitidos, cfg_s):
         else:
             salida.append((a, b))
     return salida
+
+
+# ----------------------------------------------------------------------------
+# Segunda revisión de cada tramo
+# ----------------------------------------------------------------------------
+# El clasificador decide décima a décima; algunos tramos que supera no son
+# rallies (p. ej. pasarse el balón al otro campo para sacar). La revisión mira
+# cada tramo COMPLETO (duración, golpes, movimiento medio y máximo, huecos con
+# los vecinos...) con un segundo modelo entrenado con las ediciones a mano.
+SENALES_REVISION = ["zona_central", "mov_zona", "flujo_p95", "blobs_alto", "personas_mov",
+                    "disp_x", "celdas_activas", "rms_db", "mov_frac", "flujo_med"]
+
+
+def caracteristicas_tramos(datos, prob, tramos):
+    """Una fila de características por tramo (sin márgenes)."""
+    base = dict(datos)
+    base.update(senales_derivadas(datos))
+    nz = {s: _normalizar(base[s].astype(np.float32)) for s in SENALES_REVISION}
+    filas = []
+    for j, (a, b) in enumerate(tramos):
+        i0 = int(a * FPS)
+        i1 = max(int(b * FPS), i0 + 1)
+        seg = prob[i0:i1]
+        g = datos["golpes"][i0:i1].sum()
+        hueco_antes = a - tramos[j - 1][1] if j else 60.0
+        hueco_despues = tramos[j + 1][0] - b if j + 1 < len(tramos) else 60.0
+        f = [b - a, np.log(b - a), seg.mean(), seg.max(), (seg > 0.8).mean(), g, g / (b - a),
+             min(hueco_antes, 60.0), min(hueco_despues, 60.0)]
+        for s in SENALES_REVISION:
+            f += [nz[s][i0:i1].mean(), nz[s][i0:i1].max()]
+        filas.append(f)
+    return np.array(filas, dtype=np.float64).reshape(len(tramos), -1)
+
+
+def revisar(datos, prob, tramos, revisor, corte, confianza_max=0.6):
+    """Segunda revisión de los tramos dudosos (confianza media < confianza_max):
+    se descartan si el revisor les da una puntuación menor que 'corte'.
+    Los tramos con confianza alta no se tocan: con pocos partidos de ejemplo, el
+    revisor no es fiable para quitar tramos claros (podría quitar un ace, que se
+    parece mucho a pasarse el balón).
+    Devuelve (tramos que se quedan, puntuación de cada tramo; 1.0 = no revisado)."""
+    if not tramos or revisor is None:
+        return list(tramos), [1.0] * len(tramos)
+    X = caracteristicas_tramos(datos, prob, tramos)
+    q = revisor.predict_proba(X)[:, 1]
+    dudoso = X[:, 2] < confianza_max          # columna 2 = confianza media del tramo
+    q = np.where(dudoso, q, 1.0)
+    return [t for t, s in zip(tramos, q) if s >= corte], [float(s) for s in q]

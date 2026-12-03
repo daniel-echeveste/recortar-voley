@@ -42,7 +42,18 @@ duracion_maxima = 60.0
 # El modelo ya aprende tus cortes (que empiezan casi en el saque y acaban
 # ~0.5-1 s tras el punto); estos márgenes son un ajuste fino adicional.
 antes = 0.0
-despues = 0.0
+# 1 s extra al final: el punto se ve terminar entero (balón en el suelo, celebración)
+despues = 1.0
+
+[revision]
+# Segunda revisión de los tramos dudosos: un segundo modelo mira cada tramo
+# COMPLETO (duración, golpes, movimiento, separación con los vecinos) y descarta
+# los que no parecen un rally (p. ej. pasarse el balón al otro campo para sacar).
+activar = true
+# Solo se revisan los tramos con confianza media por debajo de esto (0-1).
+confianza_maxima = 0.6
+# Puntuación mínima (0-1) en la revisión para conservar un tramo dudoso.
+corte = 0.5
 
 [silbato]
 # Tonalidad mínima (0-1) para considerar que suena un silbato.

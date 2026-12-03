@@ -12,6 +12,7 @@ Cuantos más partidos distintos (cámaras, playas, con/sin árbitro), mejor gene
 """
 import argparse
 import os
+import tomllib
 from pathlib import Path
 
 import joblib
@@ -21,6 +22,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 
 import detector as D
 from caracteristicas import extraer
+from evaluar import comparar
 
 RAIZ = Path(__file__).resolve().parent
 # Carpeta con los vídeos de entrenamiento (variable de entorno VOLEY_VIDEOS,
@@ -36,6 +38,37 @@ PARES_DEFECTO = [
 def nuevo_modelo():
     return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
                                           min_samples_leaf=80, l2_regularization=1.0, random_state=0)
+
+
+def nuevo_revisor():
+    """Segunda revisión: decide sobre cada tramo completo (ver detector.revisar)."""
+    return HistGradientBoostingClassifier(max_iter=100, learning_rate=0.05, max_leaf_nodes=7,
+                                          min_samples_leaf=8, class_weight="balanced",
+                                          random_state=0)
+
+
+def entrenar_revisor(datos, cfg):
+    """Para cada vídeo se detectan los tramos con un modelo entrenado SIN ese vídeo
+    (igual que pasará con un vídeo nuevo) y se etiquetan con la verdad: acertado o
+    falso. Se ignora lo anterior al primer rally (calentamiento)."""
+    senales = D.senales_de_modo("solo-movimiento")
+    matrices = [D.construir_matriz(d, senales)[0] for d, _ in datos]
+    Xs, ys = [], []
+    for i, (d, verdad) in enumerate(datos):
+        otros = [j for j in range(len(datos)) if j != i]
+        X = np.vstack([matrices[j] for j in otros])
+        y = np.concatenate([D.etiquetas(len(datos[j][0]["t"]), datos[j][1]) for j in otros])
+        prob = nuevo_modelo().fit(X, y).predict_proba(matrices[i])[:, 1]
+        prob = D.adaptar(prob, matrices[i], cfg["deteccion"]["adaptacion"])
+        t0 = min(a for a, _ in verdad) - 20
+        tramos = [t for t in D.tramos_candidatos(prob, cfg["deteccion"]) if t[0] >= t0]
+        _, emp = comparar(tramos, verdad)
+        ok = {j for _, j in emp}
+        Xs.append(D.caracteristicas_tramos(d, prob, tramos))
+        ys.append(np.array([j in ok for j in range(len(tramos))], dtype=int))
+        print(f"  revisión: {len(tramos)} tramos del vídeo {i + 1}, {len(tramos) - len(ok)} falsos")
+    y = np.concatenate(ys)
+    return nuevo_revisor().fit(np.vstack(Xs), y), len(y)
 
 
 def main():
@@ -58,6 +91,13 @@ def main():
         m = nuevo_modelo().fit(X, y)
         joblib.dump({"modelo": m, "senales": senales}, RAIZ / "modelos" / f"modelo_{modo}.joblib")
         print(f"Modelo '{modo}' entrenado con {len(y)} muestras ({y.mean():.0%} rally).")
+
+    if len(datos) >= 2:
+        cfg = tomllib.loads((RAIZ / "config.toml").read_text(encoding="utf-8"))
+        revisor, n = entrenar_revisor(datos, cfg)
+        joblib.dump({"modelo": revisor, "senales": D.SENALES_REVISION},
+                    RAIZ / "modelos" / "revisor.joblib")
+        print(f"Revisor de tramos entrenado con {n} tramos.")
 
 
 if __name__ == "__main__":

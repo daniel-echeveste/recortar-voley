@@ -38,7 +38,7 @@ import numpy as np
 
 import detector as D
 from caracteristicas import extraer
-from utilidades import RAIZ_APP, SIN_VENTANA, info_video, ruta_ffmpeg
+from utilidades import DIR_TRABAJO, RAIZ_APP, SIN_VENTANA, info_video, ruta_ffmpeg
 
 RAIZ = RAIZ_APP
 
@@ -99,12 +99,22 @@ def detectar(video, cfg, modo, log, progreso_analisis=True):
     prob = D.adaptar(prob, X, cfg["deteccion"]["adaptacion"])
     prob[:i0] = 0
 
-    rallies = D.postprocesar(prob, cfg["deteccion"], cfg["margenes"], duracion)
+    rallies = D.tramos_candidatos(prob, cfg["deteccion"])
     if modo == "con-silbato":
         rallies = D.afinar_con_silbato(rallies, D.detectar_pitidos(datos, cfg["silbato"]), cfg["silbato"])
+    # Segunda revisión de cada tramo completo (descarta, p. ej., pases de balón
+    # al otro campo entre jugadas)
+    cfg_rev = cfg.get("revision", {})
+    fich_rev = RAIZ / "modelos" / "revisor.joblib"
+    if cfg_rev.get("activar", True) and fich_rev.exists():
+        antes = len(rallies)
+        rallies, _ = D.revisar(datos, prob, rallies, joblib.load(fich_rev)["modelo"],
+                               cfg_rev.get("corte", 0.5), cfg_rev.get("confianza_maxima", 0.6))
+        log(f"Revisión de dudosos: {antes - len(rallies)} de {antes} tramos descartados")
+    rallies = D.aplicar_margenes(rallies, cfg["margenes"], duracion)
     # Confianza media de cada rally (útil para revisar los dudosos)
     conf = [float(prob[int(a * D.FPS):max(int(a * D.FPS) + 1, int(b * D.FPS))].mean()) for a, b in rallies]
-    return rallies, conf, modo
+    return rallies, conf, modo, datos
 
 
 # ----------------------------------------------------------------------------
@@ -200,6 +210,21 @@ def cortar(video, rallies, carpeta, nombre, cfg_s, log, progreso=None):
     return final
 
 
+def guardar_senales(datos, nombre, conservar=20):
+    """Copia comprimida de las señales (1-2 MB) en la carpeta de trabajo. Se
+    conservan solo las últimas 'conservar'."""
+    try:
+        carpeta = DIR_TRABAJO / "correcciones"
+        carpeta.mkdir(parents=True, exist_ok=True)
+        ruta = carpeta / f"{time.strftime('%Y%m%d_%H%M%S')}_{nombre[:40]}.npz"
+        np.savez_compressed(ruta, **{k: v for k, v in datos.items() if k != "t"})
+        for viejo in sorted(carpeta.glob("*.npz"))[:-conservar]:
+            viejo.unlink(missing_ok=True)
+        return ruta
+    except Exception:
+        return None
+
+
 # ----------------------------------------------------------------------------
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Recorta un vídeo de voley dejando solo los rallies.")
@@ -214,6 +239,10 @@ def main(argv=None):
     ap.add_argument("--progreso", action="store_true",
                     help="emite líneas 'PROGRESO <0-100> <mensaje>' (para el agente web)")
     args = ap.parse_args(argv)
+    # Consolas de Windows en cp1252: evitar errores con «→», tildes, etc.
+    for flujo in (sys.stdout, sys.stderr):
+        if flujo is not None and hasattr(flujo, "reconfigure"):
+            flujo.reconfigure(encoding="utf-8", errors="replace")
 
     # Con --json, los mensajes de progreso van a stderr para no mezclar la salida
     def log(msg):
@@ -257,7 +286,10 @@ def main(argv=None):
     def prog_analisis(seg):
         progreso(fin_analisis * min(seg / max(info["duracion"], 1), 1.0), "Analizando el vídeo")
 
-    rallies, conf, modo = detectar(video, cfg, modo, log, prog_analisis if args.progreso else True)
+    rallies, conf, modo, datos = detectar(video, cfg, modo, log, prog_analisis if args.progreso else True)
+    # Señales del vídeo (no el vídeo): se pueden enviar con las correcciones del
+    # usuario para mejorar el detector (ver aprender_correcciones.py)
+    ruta_senales = guardar_senales(datos, nombre)
     progreso(fin_analisis, "Rallies detectados")
     if not rallies:
         log("No se ha detectado ningún rally.")
@@ -282,6 +314,9 @@ def main(argv=None):
 
     if args.json:
         print(json.dumps({
+            "senales": str(ruta_senales) if ruta_senales else None,
+            "empieza_en": segundos(cfg["deteccion"]["empieza_en"]),
+            "margenes": cfg["margenes"],
             "video": str(video), "modo": modo, "rallies": len(rallies),
             "duracion_original_s": round(info["duracion"], 2), "duracion_final_s": round(total, 2),
             "csv": str(ruta_csv), "edl": str(ruta_edl) if ruta_edl else None,

@@ -5,8 +5,9 @@ solo los rallies (desde el saque hasta el final del punto). Genera el vídeo
 recortado, un clip por rally (útil para CapCut), un CSV con los tiempos y un EDL.
 
 Se usa desde la web de [Las Canteras Beach Volley](https://lascanterasbeachvolley.com)
-(**Mi cuenta → Recortar vídeos**) o desde la línea de comandos. Todo el proceso
-se hace en el ordenador del usuario: el vídeo no se sube a internet.
+(**Mi cuenta → Recortar vídeos**), desde la línea de comandos o con la app Android
+**LCBV-Autorrecorte** (carpeta [`android/`](android/README.md)). Todo el proceso se hace
+en el ordenador o el móvil del usuario: el vídeo no se sube a internet.
 
 ## Descarga (usuarios)
 
@@ -25,9 +26,11 @@ También hay una versión portátil sin instalar (`LCBV-Recorte.zip`).
    hechas a mano; en cada vídeo nuevo se adapta a la cámara con
    auto-entrenamiento sobre sus instantes más claros.
 3. **Postproceso**: suavizado, umbral con histéresis, unión de huecos cortos,
-   descarte de tramos cortos y márgenes (`config.toml`).
-4. **Silbato** opcional: el modo `auto` detecta si hay árbitro y elige el modelo.
-5. **Corte** con FFmpeg recodificando (NVENC si hay GPU NVIDIA, si no x264).
+   descarte de tramos cortos y márgenes (`config.toml`; 1 s extra al final de cada punto).
+4. **Revisión de dudosos**: los tramos con confianza < 60 % los revisa un segundo
+   modelo que mira el tramo completo (duración, golpes, movimiento, huecos).
+5. **Silbato** opcional: el modo `auto` detecta si hay árbitro y elige el modelo.
+6. **Corte** con FFmpeg recodificando (NVENC si hay GPU NVIDIA, si no x264).
 
 ## Uso desde la línea de comandos
 
@@ -59,6 +62,9 @@ python -m venv .venv
 | `entrenar.py` | Entrena los modelos (`modelos/`) con los pares disponibles |
 | `experimentos.py` | Validación cruzada dejando un vídeo fuera |
 | `construir_exe.ps1` | Genera el instalador y el ZIP en `build_exe/` |
+| `exportar_android.py` | Exporta los modelos a la app Android |
+| `aprender_correcciones.py` | Reentrena con las correcciones enviadas por los usuarios |
+| `android/` | App Android (Kotlin) |
 
 ### Añadir un partido para mejorar el detector
 
@@ -70,6 +76,23 @@ Pon los vídeos en la carpeta `videos/` (o indica otra con la variable de entorn
 .venv\Scripts\python entrenar.py --par videos\video1_sin_editar.mp4 verdad_video1.csv --par ... --par videos\partido_sin_editar.mp4 verdad_partido.csv
 powershell -ExecutionPolicy Bypass -File construir_exe.ps1
 ```
+
+### Mejorar el detector con las correcciones de los usuarios
+
+En la web (PC) y en la app Android, al terminar un recorte el usuario puede marcar
+clips que no son un punto, ajustar inicios y finales e indicar puntos que faltan.
+Con su permiso se envían a la web las **señales** del partido (unos 1-2 MB, nunca el
+vídeo) y las marcas. En el panel de admin → **Correcciones** se ven y se descargan:
+
+```
+python aprender_correcciones.py lcbv-correcciones-AAAAMMDD-HHMM.zip            (informe)
+python aprender_correcciones.py lcbv-correcciones-AAAAMMDD-HHMM.zip --aplicar  (instala si mejora)
+```
+
+El script evalúa cada partido corregido con modelos que no lo han visto y comprueba
+que los 3 vídeos originales no empeoran. Solo instala los modelos nuevos si mejoran
+(guarda copia en `modelos/anteriores/`) y los exporta a la app Android. Después hay que
+publicar versiones nuevas (instalador de PC y app).
 
 ### Publicar una versión nueva
 

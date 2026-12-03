@@ -35,7 +35,7 @@ from pathlib import Path
 
 from utilidades import EMPAQUETADO, RAIZ_APP, SIN_VENTANA
 
-VERSION = "1.1.0"
+VERSION = "1.3.0"
 PUERTO = 8765
 HOSTS_VALIDOS = {f"127.0.0.1:{PUERTO}", f"localhost:{PUERTO}"}
 ORIGENES = {
@@ -267,6 +267,24 @@ class Trabajo:
             return True
         return False
 
+    def ruta_senales(self):
+        """Señales del último trabajo terminado (para enviar correcciones)."""
+        r = self.resultado or {}
+        ruta = r.get("senales")
+        if self.estado == "terminado" and ruta and Path(ruta).is_file():
+            return Path(ruta)
+        return None
+
+    def abrir_clip(self, n):
+        """Abre con el reproductor de Windows el clip n (1, 2...) del último trabajo."""
+        if not self.parametros or not isinstance(n, int) or not 1 <= n <= 999:
+            return False
+        clip = Path(self.parametros["salida"]) / "clips" / f"rally_{n:02d}.mp4"
+        if clip.is_file():
+            os.startfile(str(clip))
+            return True
+        return False
+
     def abrir_carpeta(self):
         if self.parametros and Path(self.parametros["salida"]).is_dir():
             os.startfile(self.parametros["salida"])
@@ -385,6 +403,21 @@ class Manejador(BaseHTTPRequestHandler):
         elif self.path == "/trabajo":
             if self._comprobar():
                 self._json(200, TRABAJO.a_dict())
+        elif self.path == "/trabajo/senales":
+            if not self._comprobar():
+                return
+            ruta = TRABAJO.ruta_senales()
+            if not ruta:
+                self._json(404, {"error": "No hay señales del último recorte."})
+                return
+            cuerpo = ruta.read_bytes()
+            self.send_response(200)
+            self._cabeceras_cors()
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(cuerpo)
         else:
             self._json(404, {"error": "No encontrado"})
 
@@ -417,6 +450,11 @@ class Manejador(BaseHTTPRequestHandler):
             self._json(202, TRABAJO.a_dict())
         elif self.path == "/trabajo/cancelar":
             self._json(200, {"cancelado": TRABAJO.cancelar()})
+        elif self.path == "/abrir-clip":
+            if TRABAJO.abrir_clip(d.get("n")):
+                self._json(200, {"ok": True})
+            else:
+                self._json(404, {"error": "No se encuentra el clip (¿se generaron los clips por rally?)."})
         elif self.path == "/abrir-carpeta":
             # Solo abre la carpeta de salida del último trabajo (no rutas arbitrarias)
             if TRABAJO.abrir_carpeta():
